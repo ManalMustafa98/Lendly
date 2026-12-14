@@ -103,7 +103,7 @@ For frontend work, run `npm start` in one terminal and `npm run dev` (Vite with 
 
 ### Demo accounts (development only)
 
-`npm run seed` creates these users. Never seed production.
+`npm run seed` creates these users. It refuses the production branch unless you pass `--allow-production`, because the demo data then shows on the live site. Set `SEED_OWNER_ADMIN=1` to make the owner an admin too.
 
 One verified owner publishes all 20 listings. Set its sign-in in `.env.local` (`SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`, `SEED_OWNER_NAME`); it is not stored in the repo. Without those, the owner is `owner@example.com`. The other accounts use the password `LendlyDemo!2026`.
 

@@ -5,15 +5,17 @@
 //   npm run seed            seed once (skips if demo listings already exist)
 //   npm run seed -- --reset wipe all marketplace data on this branch first
 //
-// Refuses to run on the production branch.
+// Refuses to run on the production branch unless --allow-production is passed (the demo data then
+// becomes visible on the live site).
 import { readFile } from 'node:fs/promises';
 import { env, warmDns } from '../server/env.mjs';
 import { dateNearToday } from '../shared/core.mjs';
 import { apiClient, formWith, signInOrUp } from './lib/lendly.mjs';
 
 const branch = process.env.NEON_BRANCH || '';
-if (!branch || branch === 'production' || branch === 'main') {
-  console.error(`Refusing to seed branch "${branch || 'unknown'}". Seed only a development branch (neon checkout dev).`);
+const isProduction = branch === 'production' || branch === 'main';
+if (!branch || (isProduction && !process.argv.includes('--allow-production'))) {
+  console.error(`Refusing to seed branch "${branch || 'unknown'}". Seed a development branch, or pass --allow-production on purpose.`);
   process.exit(1);
 }
 await warmDns();
@@ -161,6 +163,8 @@ for (const key of owners) {
   await query(`UPDATE profiles SET verification_status = 'verified', cnic_last4 = $2 WHERE user_id = $1`, [users[key].id, people[key].cnic]);
 }
 await query('UPDATE profiles SET is_admin = true WHERE user_id = $1', [users.admin.id]);
+// SEED_OWNER_ADMIN=1 also makes the owner an admin.
+if (process.env.SEED_OWNER_ADMIN === '1') await query('UPDATE profiles SET is_admin = true WHERE user_id = $1', [users.manal.id]);
 console.log(`Users ready: ${Object.keys(users).length}.`);
 
 const { rows: [{ count: existing }] } = await query('SELECT count(*)::int AS count FROM listings WHERE owner_id = ANY($1)', [owners.map((key) => users[key].id)]);
@@ -219,15 +223,17 @@ async function checklist(b, stage) {
 /** Moves a booking and everything recorded about it `hours` into the past. */
 async function backdate(b, hours, { alignHandover = false } = {}) {
   const shift = `${hours} hours`;
+  // One statement, so a sweep running at the same time (e.g. the deployed API) never sees a half-moved booking.
+  // With alignHandover, pickup happens at the start and a finished rental comes back at the end.
   await query(`UPDATE bookings SET starts_at = starts_at - $2::interval, ends_at = ends_at - $2::interval, created_at = created_at - $2::interval,
-    accepted_at = accepted_at - $2::interval, paid_at = paid_at - $2::interval, picked_up_at = picked_up_at - $2::interval,
-    returned_at = returned_at - $2::interval, updated_at = updated_at - $2::interval WHERE id = $1`, [b.id, shift]);
+    accepted_at = accepted_at - $2::interval, paid_at = paid_at - $2::interval,
+    picked_up_at = CASE WHEN $3 AND picked_up_at IS NOT NULL THEN starts_at - $2::interval ELSE picked_up_at - $2::interval END,
+    returned_at = CASE WHEN $3 AND returned_at IS NOT NULL THEN ends_at - $2::interval ELSE returned_at - $2::interval END,
+    updated_at = updated_at - $2::interval WHERE id = $1`, [b.id, shift, alignHandover]);
   for (const [table, columns] of shiftedTables) {
     await query(`UPDATE ${table} SET ${columns.map((column) => `${column} = ${column} - $2::interval`).join(', ')} WHERE booking_id = $1`, [b.id, shift]);
   }
   if (!alignHandover) return;
-  // Pickup happens at the start; a finished rental comes back at the end.
-  await query(`UPDATE bookings SET picked_up_at = starts_at, returned_at = CASE WHEN returned_at IS NULL THEN NULL ELSE ends_at END WHERE id = $1`, [b.id]);
   await query(`UPDATE booking_checklists c SET created_at = CASE c.stage WHEN 'handover' THEN b.starts_at ELSE b.ends_at END
     FROM bookings b WHERE b.id = c.booking_id AND b.id = $1`, [b.id]);
   await query(`UPDATE booking_events e SET created_at = CASE e.to_status WHEN 'active' THEN b.starts_at ELSE b.ends_at END
