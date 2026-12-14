@@ -1,6 +1,8 @@
 // Helpers shared by the seed and end-to-end scripts: sign users in through Neon Auth
 // (the same HTTP API the browser uses) and call the Lendly API with their JWT.
-const ORIGIN = 'http://localhost:8080'; // pre-approved by Neon Auth for local development
+// Neon Auth checks the Origin header. localhost is pre-approved for development; set LENDLY_ORIGIN
+// to a trusted domain (e.g. the GitHub Pages site) to use these helpers against production.
+const ORIGIN = process.env.LENDLY_ORIGIN || 'http://localhost:8080';
 
 async function retry(work, attempts = 4) {
   for (let attempt = 1; ; attempt += 1) {

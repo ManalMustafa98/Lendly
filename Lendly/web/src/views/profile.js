@@ -11,7 +11,7 @@ export async function profileView(app) {
   const verification = {
     unverified: html`<p>Verify your identity with your CNIC to publish listings and receive payouts. Renters see a <b>Verified</b> badge on your profile.</p>`,
     pending: html`<p class="notice">${icon('clock')} Your documents are being reviewed. This usually takes less than a day.</p>`,
-    verified: html`<p class="notice">${icon('check')} Verified · CNIC ending ${me.cnicLast4}</p>`,
+    verified: html`<p class="notice">${icon('check')} Verified${me.cnicLast4 ? ` · CNIC ending ${me.cnicLast4}` : ''}</p>`,
     rejected: html`<p class="notice warn">${icon('alert')} Not approved${me.kycReason ? `: ${me.kycReason}` : ''}. Please submit again with clear photos.</p>`
   }[me.verificationStatus];
   mount(app, html`${pageHeader('Your profile', me.email)}
