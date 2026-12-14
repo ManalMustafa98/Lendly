@@ -103,15 +103,13 @@ For frontend work, run `npm start` in one terminal and `npm run dev` (Vite with 
 
 ### Demo accounts (development only)
 
-`npm run seed` creates these users. They all use the password `LendlyDemo!2026`. Never seed production.
+`npm run seed` creates these users. Never seed production.
+
+One verified owner publishes all 20 listings. Set its sign-in in `.env.local` (`SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`, `SEED_OWNER_NAME`); it is not stored in the repo. Without those, the owner is `owner@example.com`. The other accounts use the password `LendlyDemo!2026`.
 
 | Role | Email | City |
 |---|---|---|
-| Owner (photo studio gear, tools, kitchen) | ayesha.siddiqui@example.com | Karachi |
-| Owner (cinema camera, audio, kitchen) | bilal.ahmed@example.com | Lahore |
-| Owner (drone, projector, scaffolding) | hamza.qureshi@example.com | Islamabad |
-| Owner (excavator, concrete mixer) | tariq.mehmood@example.com | Faisalabad |
-| Owner (camping kit) | gul.afridi@example.com | Peshawar |
+| Owner, verified (all 20 listings) | `SEED_OWNER_EMAIL`, or owner@example.com | Karachi |
 | Renter | zara.hussain@example.com | Lahore |
 | Renter | usman.raza@example.com | Karachi |
 | Admin | admin@example.com | Karachi |

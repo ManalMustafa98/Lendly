@@ -11,8 +11,8 @@ const areaOptions = (city, selected = '') => html`<option value="">${city ? `All
 const categoryOptions = (selected = '') => html`<option value="">All categories</option>${state.meta.categories.map(({ name }) =>
   html`<option value="${name}" ${name === selected ? 'selected' : ''}>${name}</option>`)}`;
 
-function searchForm(query = {}) {
-  return html`<form class="search-panel" id="search-form" role="search">
+function searchForm(query = {}, { standalone = false } = {}) {
+  return html`<form class="search-panel${standalone ? ' search-panel-page' : ''}" id="search-form" role="search">
     <div class="search-heading"><span class="search-icon">${icon('search')}</span><h2>Find equipment near you</h2></div>
     <div class="search-fields">
       <label>What do you need?<input name="q" type="search" placeholder="e.g. DSLR camera, generator" maxlength="120" value="${query.q || ''}"></label>
@@ -99,7 +99,7 @@ export async function searchView(app, _params, query) {
   const pages = Math.ceil(total / pageSize);
   const link = (changes) => `#/search?${new URLSearchParams({ ...query, ...changes })}`;
   mount(app, html`
-    ${searchForm(query)}
+    ${searchForm(query, { standalone: true })}
     <section class="section">
       <div class="section-heading split">
         <div><h2>${query.q ? `Results for “${query.q}”` : query.category || 'All equipment'}</h2>

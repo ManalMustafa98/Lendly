@@ -66,6 +66,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 .search-panel, .owner-form-panel, .owner-inventory { position: relative; background: white; border: 1px solid var(--line); border-radius: 1.1rem; }
 .search-panel { width: calc(100% - 6%); margin: -43px auto 0; padding: 1.28rem 1.55rem 1.08rem; box-shadow: var(--shadow); }
+.search-panel.search-panel-page { margin-top: 1.5rem; }
 .search-heading, .section-heading { display: flex; align-items: center; gap: .65rem; margin-bottom: .95rem; }
 .search-heading h2, .section-heading h2 { font-size: 1.25rem; line-height: 1.2; letter-spacing: -.035em; }
 .search-icon { width: 32px; height: 32px; background: #edf4df; color: #33583c; border-radius: 9px; padding: .42rem; }
