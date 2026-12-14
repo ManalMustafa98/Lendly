@@ -1,0 +1,35 @@
+{
+  "name": "lendly",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/build.mjs",
+    "dev": "vite",
+    "test": "node --test tests/*.test.mjs",
+    "migrate": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/migrate.mjs",
+    "seed": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/seed.mjs",
+    "make-admin": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/make-admin.mjs",
+    "start": "node --env-file-if-exists=.env.local --env-file-if-exists=.env serve.mjs",
+    "test:e2e": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-presigned-post": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
+    "@hono/node-server": "^2.1.12",
+    "@neon/auth": "^0.8.2",
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23",
+    "@neon/functions": "^0.11.0",
+    "files-sdk": "^3.2.2",
+    "hono": "^4.13.27",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.3"
+  }
+}

@@ -1,5 +1,10 @@
 name: Deploy Lendly to GitHub Pages
 
+# The frontend is static (Vite build in Lendly/dist). It calls the Lendly API, which runs as a
+# Neon Function, and Neon Auth. Set these repository variables (Settings → Secrets and variables
+# → Actions → Variables) to the production branch's values:
+#   LENDLY_API_URL   e.g. https://<branch-id>-api.compute.<region>.aws.neon.tech
+#   LENDLY_AUTH_URL  the production NEON_AUTH_BASE_URL
 on:
   push:
     branches:
@@ -21,9 +26,36 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Lendly
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Lendly/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Check configuration
+        env:
+          VITE_API_URL: ${{ vars.LENDLY_API_URL }}
+          VITE_NEON_AUTH_URL: ${{ vars.LENDLY_AUTH_URL }}
+        run: |
+          if [ -z "$VITE_API_URL" ] || [ -z "$VITE_NEON_AUTH_URL" ]; then
+            echo "::error::Set the LENDLY_API_URL and LENDLY_AUTH_URL repository variables."
+            exit 1
+          fi
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        env:
+          VITE_API_URL: ${{ vars.LENDLY_API_URL }}
+          VITE_NEON_AUTH_URL: ${{ vars.LENDLY_AUTH_URL }}
+        run: npm run build
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
