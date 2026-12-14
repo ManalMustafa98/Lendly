@@ -121,8 +121,9 @@ legend { padding: 0; }
 .card-price { margin-top: auto; padding-top: .75rem; color: var(--muted); font-size: .87rem; }
 .card-price strong { display: inline-block; padding-right: .2rem; font-size: 1.22rem; line-height: 1.1; color: #254b35; letter-spacing: -.04em; }
 .card-price .rate-text { display: block; margin-top: .21rem; }
-.card-actions { display: flex; gap: .5rem; margin-top: .8rem; }
+.card-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .card-actions .button { min-width: 0; flex: 1; padding: .55rem .47rem; min-height: 38px; white-space: normal; }
+.card-actions .rent-button { flex: 1 0 100%; }
 .card-actions [aria-pressed="true"] { border-color: #b4c999; background: #ebf4d9; }
 .empty-state, .owner-empty { padding: 2.1rem 1rem; text-align: center; border: 1px dashed #c7d6c7; border-radius: .83rem; color: var(--muted); background: #f7faf3; }
 .empty-state h3, .owner-empty h3 { margin: .5rem 0 .27rem; color: var(--ink); }
@@ -140,6 +141,8 @@ legend { padding: 0; }
 .owner-form-panel, .owner-inventory { min-width: 0; padding: 1.25rem; scroll-margin-top: 1rem; }
 .owner-fields, .availability-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .92rem .85rem; }
 .full-field { grid-column: 1 / -1; }
+.image-preview { display: flex; align-items: center; gap: .7rem; color: var(--muted); font-size: .85rem; }
+.image-preview img { width: 88px; height: 70px; border: 1px solid var(--line); border-radius: .5rem; object-fit: cover; background: #f2f6ef; }
 .availability-fields { padding: .7rem .8rem .8rem; border: 1px solid #e2eae0; border-radius: .6rem; background: #f7faf5; }
 .availability-fields legend { padding-inline: .26rem; }
 textarea { resize: vertical; }
@@ -150,6 +153,7 @@ textarea { resize: vertical; }
 .storage-note { color: var(--muted); margin: .52rem 0 1rem; font-size: .885rem; }
 .owner-item { border: 1px solid var(--line); border-radius: .75rem; padding: .82rem; margin-bottom: .75rem; }
 .owner-item:last-child { margin-bottom: 0; }
+.owner-item-image { display: block; width: 100%; max-height: 150px; margin-bottom: .6rem; border-radius: .5rem; object-fit: cover; background: #f2f6ef; }
 .owner-item h3 { font-size: 1.02rem; color: #264838; overflow-wrap: anywhere; }
 .owner-item p { margin-top: .28rem; color: var(--muted); font-size: .89rem; }
 .owner-item .button { margin-top: .6rem; }
@@ -184,6 +188,12 @@ dialog::backdrop { background: #10291fc0; }
 .close-button:hover { background: #e8f0e1; }
 .dialog-body { padding: 1rem; }
 .dialog-body > p { margin-bottom: .75rem; color: var(--muted); overflow-wrap: anywhere; }
+.dialog-image { display: block; width: 100%; max-height: 280px; margin: 0 0 .85rem; border-radius: .65rem; object-fit: contain; background: #f2f6ef; }
+.rent-form { display: grid; gap: .85rem; }
+.rent-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.rent-estimate { margin: 0 !important; padding: .7rem .8rem; border-radius: .55rem; background: #edf4e4; color: #315643 !important; font-weight: 650; }
+.rent-form .button { width: 100%; }
+.booking-note { color: var(--muted); font-size: .82rem; }
 .dialog-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: .7rem 0; }
 .dialog-facts > div { border: 1px solid var(--line); background: #f7faf4; padding: .62rem; border-radius: .5rem; }
 .dialog-facts dt { color: var(--muted); font-size: .86rem; }
@@ -234,6 +244,7 @@ dialog::backdrop { background: #10291fc0; }
   .owner-banner { margin-top: .8rem; padding: 1.15rem; }
   .owner-form-panel, .owner-inventory { padding: .85rem; }
   .availability-pair { grid-template-columns: minmax(0, 1fr); }
+  .rent-fields { grid-template-columns: minmax(0, 1fr); }
   .compare-tray p { display: none; }
   .compare-tray strong { font-size: .85rem; }
   .tray-actions .button { padding-inline: .5rem; font-size: .82rem; }

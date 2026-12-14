@@ -111,6 +111,13 @@
               <label class="full-field" for="listing-name">Equipment name
                 <input id="listing-name" name="name" required maxlength="72" placeholder="e.g. Commercial convection oven">
               </label>
+              <label class="full-field" for="listing-image">Equipment photo <span class="label-hint">Optional · JPG, PNG, or WebP, up to 10 MB</span>
+                <input id="listing-image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+              </label>
+              <div id="listing-image-preview" class="image-preview full-field" hidden>
+                <img id="listing-image-preview-img" alt="Selected equipment photo preview">
+                <span>Photo preview</span>
+              </div>
               <label for="listing-category">Category
                 <select id="listing-category" name="category" required><option value="">Select a category</option></select>
               </label>
@@ -138,6 +145,7 @@
                 <textarea id="listing-description" name="description" rows="3" maxlength="280" placeholder="Add details such as capacity, accessories, or pickup instructions."></textarea>
               </label>
             </div>
+            <p class="storage-note">Equipment photos and listings are saved in this browser for this prototype.</p>
             <p class="form-error" id="listing-error" role="alert" hidden></p>
             <div class="owner-actions"><button class="button button-primary" type="submit"><span data-icon="plus"></span> Add listing</button></div>
           </form>

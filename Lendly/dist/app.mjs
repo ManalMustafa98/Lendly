@@ -1,6 +1,6 @@
 import {
   areas, categories, categoryIcons, buildRequest, dateNearToday, displayDate, findMatches,
-  listingFromFields, localDateTime, money, quantity, quote, seedListings
+  listingFromFields, localDateTime, money, parseKarachi, quantity, quote, seedListings
 } from './marketplace.mjs';
 
 const $ = (selector) => document.querySelector(selector);
@@ -32,6 +32,7 @@ function icon(name) {
 const escapeText = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const storageKey = 'lendly.marketplace.listings.v1';
+const rentalsStorageKey = 'lendly.marketplace.rentals.v1';
 const accountsStorageKey = 'lendly.auth.accounts.v1';
 const sessionStorageKey = 'lendly.auth.session.v1';
 const passwordIterations = 210_000;
@@ -44,6 +45,8 @@ const cards = $('#cards');
 const loginForm = $('#login-form');
 const signupForm = $('#signup-form');
 let activeCategory = '';
+let activeRentalListing = null;
+let photoPreviewUrl = '';
 let request = null;
 let compareIds = new Set();
 let ownerListings = readListings();
@@ -59,6 +62,28 @@ function readListings() {
   } catch {
     return [];
   }
+}
+
+function readRentals() {
+  let serialized;
+  try {
+    serialized = localStorage.getItem(rentalsStorageKey);
+  } catch {
+    throw new Error('Browser storage is unavailable. Enable site storage and try again.');
+  }
+  if (!serialized) return [];
+  let rentals;
+  try {
+    rentals = JSON.parse(serialized);
+  } catch {
+    throw new Error('Saved rental requests could not be read. Clear this browser’s Lendly rental data and try again.');
+  }
+  if (!Array.isArray(rentals) || rentals.some((rental) =>
+    !rental || typeof rental.listingId !== 'string' || !Number.isFinite(rental.start)
+    || !Number.isFinite(rental.end) || rental.end <= rental.start)) {
+    throw new Error('Saved rental data is invalid. Clear this browser’s Lendly rental data and try again.');
+  }
+  return rentals;
 }
 
 function readAccounts() {
@@ -129,6 +154,75 @@ function hashesMatch(expected, actual) {
   return difference === 0;
 }
 
+function canvasBlob(canvas, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Could not process this photo. Try a different image.'));
+    }, 'image/webp', quality);
+  });
+}
+
+function blobDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Could not read the processed photo.'));
+    });
+    reader.addEventListener('error', () => reject(new Error('Could not read the processed photo.')));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function prepareListingPhoto(file) {
+  if (!file) return '';
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Choose a JPG, PNG, or WebP photo.');
+  }
+  if (file.size > 10 * 1024 * 1024) throw new Error('Choose a photo smaller than 10 MB.');
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error('Could not open this photo. Try a different image.');
+  }
+
+  try {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Photo processing is unavailable in this browser.');
+    for (const maxSide of [1000, 800, 640]) {
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.8, 0.68, 0.56]) {
+        const blob = await canvasBlob(canvas, quality);
+        if (blob.size <= 450 * 1024) return await blobDataUrl(blob);
+      }
+    }
+    throw new Error('This photo is still too large after compression. Choose a smaller image.');
+  } finally {
+    bitmap.close();
+  }
+}
+
+function clearListingPhotoPreview() {
+  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  photoPreviewUrl = '';
+  $('#listing-image-preview-img').removeAttribute('src');
+  $('#listing-image-preview').hidden = true;
+}
+
+function listingImageMarkup(listing, alt = '') {
+  const src = listing.imageData || (listing.image ? `assets/${listing.image}.webp` : '');
+  return src
+    ? `<img src="${escapeText(src)}" alt="${escapeText(alt)}" loading="lazy">`
+    : icon(categoryIcons[listing.category] || 'box');
+}
+
 function showAccountMessage(message, error = false) {
   const status = $('#account-message');
   status.textContent = message;
@@ -178,9 +272,7 @@ function listingCard(listing, result, best) {
   const name = escapeText(listing.name);
   const id = escapeText(listing.id);
   const compared = compareIds.has(listing.id);
-  const preview = listing.image
-    ? `<img src="assets/${listing.image}.webp" alt="" loading="lazy" width="512" height="512">`
-    : icon(categoryIcons[listing.category] || 'box');
+  const preview = listingImageMarkup(listing);
   const badge = best ? `<span class="card-badge best">${icon('sparkles')} Top match</span>` : '';
   const now = Date.now();
   const status = result ? 'Available for your rental' : listing.to < now ? 'Availability ended'
@@ -197,6 +289,7 @@ function listingCard(listing, result, best) {
       <p class="card-availability ${!result && listing.from > now ? 'unavailable' : ''}">${icon('calendar')}${status}</p>
       <p class="card-price">${price}</p>
       <div class="card-actions">
+        <button class="button button-primary rent-button" type="button" data-rent="${id}" aria-label="Rent ${name}">Rent</button>
         <button class="button button-quiet" type="button" data-details="${id}" aria-label="View details for ${name}">View details</button>
         <button class="button button-quiet compare-button" type="button" data-compare="${id}" aria-label="Compare ${name}" aria-pressed="${compared}">${icon(compared ? 'check' : 'compare')} Compare</button>
       </div>
@@ -252,6 +345,7 @@ function renderOwner() {
   $('#owner-count').textContent = quantity(ownerListings.length, 'listing');
   $('#owner-items').innerHTML = ownerListings.length
     ? ownerListings.map((listing) => `<article class="owner-item">
+        ${listing.imageData ? `<img class="owner-item-image" src="${escapeText(listing.imageData)}" alt="${escapeText(listing.name)}" loading="lazy">` : ''}
         <h3>${escapeText(listing.name)}</h3>
         <p>${escapeText(listing.area)} · ${unitRate(listing)}</p>
         <p>${icon('calendar')} ${availabilityWindow(listing)}</p>
@@ -354,14 +448,140 @@ function runSearch() {
 
 function showDetails(listing) {
   const pricing = request ? quote(listing, request) : null;
+  const photo = listing.imageData || listing.image
+    ? `<img class="dialog-image" src="${escapeText(listing.imageData || `assets/${listing.image}.webp`)}" alt="${escapeText(listing.name)}">`
+    : '';
   $('#dialog-title').textContent = listing.name;
-  $('#dialog-body').innerHTML = `<p>${escapeText(listing.description || listing.category)}</p>
+  $('#dialog-body').innerHTML = `${photo}<p>${escapeText(listing.description || listing.category)}</p>
     <dl class="dialog-facts">
       <div><dt>Neighborhood</dt><dd>${escapeText(listing.area)}</dd></div>
       <div><dt>Rental rate</dt><dd>${unitRate(listing)}</dd></div>
       <div><dt>Available from</dt><dd>${displayDate(listing.from)} PKT</dd></div>
       <div><dt>Available until</dt><dd>${displayDate(listing.to)} PKT</dd></div>
     </dl>${pricing ? `<p class="dialog-note"><strong>${money(pricing.total)} total</strong> · ${quantity(pricing.chargedUnits, listing.unit)} at ${unitRate(listing)} · Available for your rental.</p>` : ''}`;
+  dialog.showModal();
+}
+
+function getRentalQuote(listing, fields) {
+  const rentalRequest = buildRequest({
+    need: listing.name,
+    area: listing.area,
+    startDate: fields.startDate,
+    startTime: fields.startTime,
+    amount: fields.amount,
+    unit: fields.unit,
+    budget: ''
+  });
+  if (rentalRequest.start <= Date.now()) throw new Error('Choose a future start date and time.');
+  const pricing = quote(listing, rentalRequest);
+  if (!pricing.available) {
+    throw new Error(`Choose a time within this listing’s availability: ${availabilityWindow(listing)}.`);
+  }
+  const overlaps = readRentals().some((rental) =>
+    rental.listingId === listing.id && rental.start < rentalRequest.end && rental.end > rentalRequest.start);
+  if (overlaps) throw new Error('This item already has a rental request during that time.');
+  return { rentalRequest, pricing };
+}
+
+function updateRentalEstimate(listing, form) {
+  const estimate = $('#rent-estimate');
+  try {
+    const { rentalRequest, pricing } = getRentalQuote(listing, Object.fromEntries(new FormData(form)));
+    estimate.textContent = `Estimated total: ${money(pricing.total)} · ${quantity(pricing.chargedUnits, listing.unit)} at ${unitRate(listing)} · ${displayDate(rentalRequest.start)} PKT`;
+  } catch (error) {
+    estimate.textContent = error.message;
+  }
+}
+
+function showRentalConfirmation(listing, rental) {
+  activeRentalListing = null;
+  $('#dialog-title').textContent = 'Rental request saved';
+  $('#dialog-body').innerHTML = `<p>Your request is saved in this browser prototype.</p>
+    <dl class="dialog-facts">
+      <div><dt>Equipment</dt><dd>${escapeText(listing.name)}</dd></div>
+      <div><dt>Rental period</dt><dd>${displayDate(rental.start)} – ${displayDate(rental.end)} PKT</dd></div>
+      <div><dt>Duration</dt><dd>${quantity(rental.chargedUnits, listing.unit)}</dd></div>
+      <div><dt>Estimated total</dt><dd>${money(rental.total)}</dd></div>
+    </dl>
+    <p class="dialog-note">This demo does not process payment or notify the equipment owner.</p>`;
+  toast(`Rental request saved for ${listing.name}.`);
+}
+
+function showRentalForm(listing) {
+  activeRentalListing = listing;
+  const suggestedStart = parseKarachi(`${dateNearToday(1)}T10:00`);
+  const start = listing.from > suggestedStart ? listing.from : suggestedStart;
+  const [startDate, startTime] = localDateTime(start).split('T');
+  const hourSelected = listing.unit === 'hour' ? ' selected' : '';
+  const daySelected = listing.unit === 'day' ? ' selected' : '';
+  $('#dialog-title').textContent = `Rent ${listing.name}`;
+  $('#dialog-body').innerHTML = `<p>Available ${availabilityWindow(listing)} · ${unitRate(listing)}</p>
+    <form id="rent-form" class="rent-form">
+      <div class="rent-fields">
+        <label for="rent-start-date">Start date
+          <input id="rent-start-date" name="startDate" type="date" min="${dateNearToday(0)}" value="${startDate}" required>
+        </label>
+        <label for="rent-start-time">Start time <span class="label-hint">PKT</span>
+          <input id="rent-start-time" name="startTime" type="time" value="${startTime}" required>
+        </label>
+        <label for="rent-amount">Duration
+          <input id="rent-amount" name="amount" type="number" min="1" max="${listing.unit === 'day' ? 30 : 720}" step="1" value="1" required>
+        </label>
+        <label for="rent-unit">Unit
+          <select id="rent-unit" name="unit">
+            <option value="hour"${hourSelected}>Hours</option>
+            <option value="day"${daySelected}>Days</option>
+          </select>
+        </label>
+      </div>
+      <p id="rent-estimate" class="rent-estimate" aria-live="polite"></p>
+      <p class="booking-note">Confirming saves a local demo request only. No payment is taken and the owner is not notified.</p>
+      <p id="rent-error" class="form-error" role="alert" hidden></p>
+      <button class="button button-primary" type="submit">Confirm rental request</button>
+    </form>`;
+  const form = $('#rent-form');
+  const unitInput = $('#rent-unit');
+  const amountInput = $('#rent-amount');
+  const updateEstimate = () => updateRentalEstimate(listing, form);
+  unitInput.addEventListener('change', () => {
+    amountInput.max = unitInput.value === 'day' ? '30' : '720';
+    updateEstimate();
+  });
+  form.addEventListener('input', () => {
+    setError('#rent-error');
+    updateEstimate();
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      const { rentalRequest, pricing } = getRentalQuote(listing, Object.fromEntries(new FormData(form)));
+      const rental = {
+        id: crypto.randomUUID(),
+        listingId: listing.id,
+        listingName: listing.name,
+        userEmail: currentUser.email,
+        start: rentalRequest.start,
+        end: rentalRequest.end,
+        chargedUnits: pricing.chargedUnits,
+        total: pricing.total
+      };
+      let rentals;
+      try {
+        rentals = readRentals();
+        localStorage.setItem(rentalsStorageKey, JSON.stringify([...rentals, rental]));
+      } catch (error) {
+        throw error instanceof Error ? error : new Error('Could not save this rental request.');
+      }
+      showRentalConfirmation(listing, rental);
+    } catch (error) {
+      setError('#rent-error', error instanceof Error ? error.message : 'Could not save this rental request.');
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  updateEstimate();
   dialog.showModal();
 }
 
@@ -457,6 +677,10 @@ $('#categories').addEventListener('click', (event) => {
 cards.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.dataset.rent) {
+    const listing = getListing(button.dataset.rent);
+    if (listing) showRentalForm(listing);
+  }
   if (button.dataset.details) {
     const listing = getListing(button.dataset.details);
     if (listing) showDetails(listing);
@@ -567,28 +791,53 @@ $('#logout-button').addEventListener('click', () => {
 });
 
 listingForm.addEventListener('input', () => setError('#listing-error'));
-listingForm.addEventListener('submit', (event) => {
+$('#listing-image').addEventListener('change', (event) => {
+  setError('#listing-error');
+  clearListingPhotoPreview();
+  const [file] = event.currentTarget.files;
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    event.currentTarget.value = '';
+    setError('#listing-error', 'Choose a JPG, PNG, or WebP photo.');
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    event.currentTarget.value = '';
+    setError('#listing-error', 'Choose a photo smaller than 10 MB.');
+    return;
+  }
+  photoPreviewUrl = URL.createObjectURL(file);
+  $('#listing-image-preview-img').src = photoPreviewUrl;
+  $('#listing-image-preview').hidden = false;
+});
+listingForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  let listing;
+  const submit = listingForm.querySelector('[type="submit"]');
+  submit.disabled = true;
+  setError('#listing-error');
   try {
-    listing = listingFromFields(Object.fromEntries(new FormData(listingForm)), crypto.randomUUID());
+    const fields = Object.fromEntries(new FormData(listingForm));
+    const imageData = await prepareListingPhoto(listingForm.elements.image.files[0]);
+    const listing = listingFromFields(fields, crypto.randomUUID());
+    if (imageData) listing.imageData = imageData;
+    const updated = [listing, ...readListings()];
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch {
+      throw new Error('This browser could not save the listing and photo. Check available browser storage and try again.');
+    }
+    ownerListings = updated;
+    listingForm.reset();
+    clearListingPhotoPreview();
+    seedListingDates();
+    renderOwner();
+    renderInventory();
+    toast(`${listing.name} added to the marketplace.`);
   } catch (error) {
-    setError('#listing-error', error.message);
-    return;
+    setError('#listing-error', error instanceof Error ? error.message : 'Could not save this listing.');
+  } finally {
+    submit.disabled = false;
   }
-  const updated = [listing, ...readListings()];
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(updated));
-  } catch {
-    setError('#listing-error', 'This browser could not save the listing. Check that local storage is available and try again.');
-    return;
-  }
-  ownerListings = updated;
-  listingForm.reset();
-  seedListingDates();
-  renderOwner();
-  renderInventory();
-  toast(`${listing.name} added to the marketplace.`);
 });
 $('#owner-items').addEventListener('click', (event) => {
   const button = event.target.closest('[data-find]');
