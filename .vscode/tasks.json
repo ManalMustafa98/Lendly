@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Lendly web server",
+      "type": "process",
+      "command": "node",
+      "args": ["${workspaceFolder}\\Lendly\\serve.mjs"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "lendly",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^(.*):(\\d+):(\\d+): (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^Lendly server starting$",
+          "endsPattern": "^Lendly server ready at http://127\\.0\\.0\\.1:8080$"
+        }
+      }
+    }
+  ]
+}
